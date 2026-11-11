@@ -22,7 +22,7 @@ const calls = []
 const reply = (status = 200, data = { id: 'm', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'hi' }], stop_reason: 'end_turn', usage: { secret: 1 } }) =>
   async (body, opts) => { calls.push({ body, opts }); return { status, data } }
 
-beforeEach(() => { calls.length = 0; delete process.env.KATO8_DEMO; delete process.env.CLERK_SECRET_KEY })
+beforeEach(() => { calls.length = 0; delete process.env.KATO8_DEMO; delete process.env.VITE_KATO8_DEMO; delete process.env.CLERK_SECRET_KEY })
 
 test('only super_admin (per the suite registry) may use the assistant', () => {
   assert.deepEqual([...EA_ROLES], ['super_admin'])
