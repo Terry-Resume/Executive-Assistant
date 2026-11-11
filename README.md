@@ -1,133 +1,78 @@
-# Studio Sync Hub — React Integration
+# Kato.8 Studios — Executive Assistant
 
-Three files to drop into your VS Code tracker project.
+An AI assistant for the studio director, plus an action-item tracker. Ask it what is overdue, have it add or reprioritise
+items, and paste meeting notes to turn them into actions. The action list is shared with the HR Command Center, so both tools
+show the same items.
 
----
+> Part of the **Kato.8 internal-tools suite** (ten tools plus the [`central-command`](https://github.com/Terry-Resume/central-command)
+> hub), all built on [`@kato8/core`](https://github.com/Terry-Resume/kato8-core) for auth, model config and shared data.
+> The public build runs on a **fictional studio** in demo mode, with a scripted assistant and no keys.
 
-## Files
+## Try it (no accounts, no keys)
 
-| File | Purpose |
-|------|---------|
-| `actionSchema.ts` | TypeScript types + display metadata (colors, labels) |
-| `useStudioActions.ts` | React hook — full CRUD, filtering, import/export |
-| `actions-export-sample.json` | Sample data matching the schema — use to seed or test |
-
----
-
-## Quick start
-
-```tsx
-// 1. Drop all three files into your project (e.g. /src/sync/)
-
-// 2. Use the hook in any component
-import { useStudioActions } from './sync/useStudioActions';
-import { AREA_META, SYNC_META } from './sync/actionSchema';
-
-function TrackerPage() {
-  const {
-    actions,
-    summary,
-    addAction,
-    addActions,
-    updateAction,
-    cycleStatus,
-    removeAction,
-    filterBy,
-    downloadJSON,
-    importJSON,
-  } = useStudioActions();
-
-  return (
-    <div>
-      <p>{summary.open} open · {summary.urgent} urgent</p>
-      {actions.map(a => (
-        <div key={a.id}>
-          <span>{a.task}</span>
-          <span style={{ background: AREA_META[a.areaTag].bg, color: AREA_META[a.areaTag].color }}>
-            {AREA_META[a.areaTag].label}
-          </span>
-          <span style={{ background: SYNC_META[a.sourceSync].bg, color: SYNC_META[a.sourceSync].color }}>
-            {SYNC_META[a.sourceSync].short}
-          </span>
-          <button onClick={() => cycleStatus(a.id)}>{a.status}</button>
-        </div>
-      ))}
-      <button onClick={downloadJSON}>Export JSON</button>
-    </div>
-  );
-}
+```bash
+npm install
+KATO8_DEMO=1 VITE_KATO8_DEMO=1 npm run dev      # http://localhost:5173
 ```
 
----
+The tracker starts with the suite's fictional action list. In demo mode the assistant answers from a script, but the **tool loop
+is real**: ask "What is urgent?" and it calls `list_actions` against the list on screen and summarises the result; say "Add review
+the press kit" and it calls `create_action`. To see the HR sync, also run the HR tool in demo mode and set
+`VITE_KATO8_URL_HR=http://localhost:3001`; otherwise the tracker works from local storage and the badge shows "Local".
 
-## ActionItem shape
+## How it works
 
-```ts
-{
-  id: string;           // auto-generated
-  task: string;         // action item text
-  owner: string;        // person responsible
-  dueDate: string;      // "YYYY-MM-DD" or ""
-  sourceSync: "Studio Sync" | "Lead Sync";
-  areaTag: "overall" | "web" | "social" | "last-light" | "corebound" | "big-boss-cleanup";
-  priority: "normal" | "urgent" | "decision";
-  status: "open" | "in-progress" | "done";
-  createdAt: string;    // ISO timestamp
-  updatedAt: string;    // ISO timestamp
-  sessionDate?: string; // "YYYY-MM-DD" — which sync session it came from
-  notes?: string;       // optional context
-}
+```
+browser: chat UI + tracker ──POST /api/assistant {messages, tools}──▶ Vercel function
+   runs the tool calls itself                                          ├─ verifies Clerk session + role (@kato8/core)
+   (list/create/update/delete on this tab's list)                      ├─ validates the request shape and size
+                                                                       ├─ adds the system prompt, model, token cap, thinking mode
+                                                                       └─ calls Claude, returns { content, stop_reason }
 ```
 
----
+The agent loop stays in the browser because the tools act on the tab's action list (which then syncs to the HR tool). The
+server owns everything that should not be client-controlled: the system prompt and studio context, the model (premium tier from
+`@kato8/core`), `max_tokens`, adaptive thinking, and the list of tool names it will accept. Thinking blocks are passed back
+and forth unchanged, as multi-step tool use with thinking requires.
 
-## Importing from the Sync Hub
+## What changed in the suite integration
 
-When you're ready to bridge the two tools, the Sync Hub can export a JSON file matching this schema exactly. In your tracker:
+| Before | Now |
+| --- | --- |
+| Browser-side Anthropic SDK pointed at a generic pass-through proxy that accepted any body for one model id | A purpose-built `/api/assistant` route that accepts only this app's request shape |
+| `claude-opus-4-7` in the client and the proxy allow-list | Premium tier from `@kato8/core` (`ANTHROPIC_MODEL_PREMIUM` to override); retired ids refused |
+| System prompt, thinking mode and token limit chosen by the browser | Chosen by the server |
+| A private copy of the JWT/JWKS verification; role checked only if a secret happened to be set | Shared `requireUser` that fails closed |
+| Provider responses relayed verbatim (status, body, headers) | Generic errors; only `content` and `stop_reason` returned |
+| Hand-rolled role screens, floating `clerk-js@5` | Shared `AuthShell` with the pinned Clerk build |
+| HR URL hard-coded in the client | Read from the suite registry |
+| GitHub Pages deploy workflow for an app that needs server routes | Replaced by CI; the app deploys on Vercel |
+| Stale root copies of the schema and hook, real-looking sample export, a README for a different project | Removed and rewritten |
 
-```ts
-// From a file input
-const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => importJSON(ev.target?.result as string);
-  reader.readAsText(file);
-};
+## API
 
-// Or from a fetch if you expose an endpoint
-const handleSync = async () => {
-  const res = await fetch('/api/sync-hub/actions');
-  const json = await res.text();
-  importJSON(json);
-};
-```
+| Route | Method | Access |
+| --- | --- | --- |
+| `/api/assistant` | POST `{ messages, tools }` | `super_admin` |
+| `/api/health` | GET | public, check names only |
 
----
+Limits: 80 messages, 200 KB per request, tool names restricted to `list_actions`, `create_action`, `create_multiple_actions`,
+`update_action`, `delete_action`.
 
-## Filtering examples
+## Configuration
 
-```ts
-// All urgent open Last Light items from Lead Sync
-const criticalLL = filterBy({
-  areaTag: 'last-light',
-  sourceSync: 'Lead Sync',
-  priority: 'urgent',
-  status: 'open',
-});
+| Variable | Purpose |
+| --- | --- |
+| `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Auth (required outside demo mode) |
+| `ANTHROPIC_API_KEY` | Server side only |
+| `ANTHROPIC_MODEL_PREMIUM` | Optional model override |
+| `VITE_KATO8_URL_HR` | Where the HR tool lives, for the shared action list |
+| `KATO8_DEMO` / `VITE_KATO8_DEMO` | Fictional demo; ignored when `CLERK_SECRET_KEY` is set |
 
-// Everything due this week
-const dueThisWeek = filterBy({
-  dueAfter: '2026-04-30',
-  dueBefore: '2026-05-07',
-});
+## Scripts
 
-// All your personal items
-const mine = filterBy({ owner: 'You' });
-```
+`npm run dev` · `npm test` · `npm run lint` (typecheck + ESLint) · `npm run typecheck` · `npm run build`
 
----
+## License
 
-## Persistence
-
-Actions auto-persist to `localStorage` under the key `studio_sync_actions`. When you're ready to move to a real backend (Supabase, Firebase, your own API), replace the `useEffect` in `useStudioActions.ts` with your preferred persistence layer.
+MIT

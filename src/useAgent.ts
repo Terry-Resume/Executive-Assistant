@@ -1,18 +1,11 @@
 import { useState, useRef, useCallback } from 'react';
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { apiFetch } from '@kato8/core/react';
 import type { ActionItem, AreaTag, Priority, Status } from './actionSchema';
 import type { NewAction } from './useStudioActions';
 
-const TODAY = new Date().toISOString().split('T')[0];
-
-const SYSTEM_PROMPT = `You are EA, an executive assistant AI for Kato8 Studios. You help the studio director manage action items, track tasks, and stay organized.
-
-You have access to the studio's action tracking system and can list, create, update, and delete action items. Today's date is ${TODAY}.
-
-Area tags: overall (Overall Studio), web (Website/UI·UX), social (Social & Marketing), last-light (Last Light), corebound (Corebound), big-boss-cleanup (Big Boss Cleanup).
-
-When organizing tasks, be decisive — mark things urgent if they need attention, group by area when summarizing, and highlight overdue items. After making changes, confirm concisely what you did. Keep responses brief and actionable.`;
-
+// The system prompt, model, token limit and thinking mode live on the server (api/assistant.js). The browser
+// sends the conversation and the tool schemas; its tools run here, against this tab's copy of the action list.
 const TOOLS: Anthropic.Messages.Tool[] = [
   {
     name: 'list_actions',
@@ -130,17 +123,23 @@ type StudioActions = {
   filterBy: (opts: FilterOpts) => ActionItem[];
 };
 
-// Requests go through this app's /api/anthropic proxy, which checks the Clerk
-// session and adds the studio API key on the server.
-const PROXY_BASE_URL = `${window.location.origin}/api/anthropic`;
+// Requests go to this app's own /api/assistant route, which checks the Clerk session and role and adds the API key.
+// apiFetch attaches the caller's session token (or the demo role).
+type AssistantReply = { content: Anthropic.Messages.ContentBlock[]; stop_reason: string | null };
 
-const authedFetch: typeof fetch = async (input, init) => {
-  const clerk = (window as unknown as { Clerk?: { session?: { getToken(): Promise<string | null> } } }).Clerk;
-  const token = await clerk?.session?.getToken();
-  const headers = new Headers(init?.headers);
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  return fetch(input, { ...init, headers });
-};
+async function askAssistant(messages: Anthropic.Messages.MessageParam[]): Promise<AssistantReply> {
+  const res = await apiFetch('/api/assistant', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages, tools: TOOLS }),
+  });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = ((await res.json()) as { error?: string }).error ?? ''; } catch { /* not JSON */ }
+    throw new Error(detail || `Request failed (${res.status})`);
+  }
+  return res.json() as Promise<AssistantReply>;
+}
 
 function uid() {
   return `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -192,25 +191,10 @@ export function useAgent(studio: StudioActions) {
 
     historyRef.current = [...historyRef.current, { role: 'user', content: text }];
 
-    const client = new Anthropic({
-      apiKey: 'server-side',
-      baseURL: PROXY_BASE_URL,
-      fetch: authedFetch,
-      dangerouslyAllowBrowser: true,
-    });
-
     try {
       let continueLoop = true;
       while (continueLoop) {
-        const response = await client.messages.create({
-          model: 'claude-opus-4-7',
-          max_tokens: 4096,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          thinking: { type: 'adaptive' } as any,
-          system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-          tools: TOOLS,
-          messages: historyRef.current,
-        });
+        const response = await askAssistant(historyRef.current);
 
         historyRef.current = [...historyRef.current, { role: 'assistant', content: response.content }];
 
@@ -246,6 +230,16 @@ export function useAgent(studio: StudioActions) {
 
           historyRef.current = [...historyRef.current, { role: 'user', content: results }];
         } else {
+          // max_tokens, refusal, pause_turn...: show whatever text arrived and say why it stopped.
+          const partial = response.content
+            .filter((b): b is Anthropic.Messages.TextBlock => b.type === 'text')
+            .map(b => b.text)
+            .join('');
+          setMessages(prev => prev.map(m =>
+            m.id === assistantId
+              ? { ...m, content: partial || `The assistant stopped early (${response.stop_reason ?? 'unknown'}). Try again.`, isError: !partial }
+              : m
+          ));
           continueLoop = false;
         }
       }

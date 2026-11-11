@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type { ActionItem, AreaTag, Priority, Status } from './actionSchema';
+import { apiFetch } from '@kato8/core/react';
+import { ACTIONS_SEED, toolUrl } from '@kato8/core';
 
 export type NewAction = Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
   status?: Status;
@@ -15,16 +17,19 @@ type FilterOptions = {
 };
 
 const STORAGE_KEY = 'studio_sync_actions';
-const HR_TOOL_URL: string = import.meta.env.VITE_HR_TOOL_URL ?? 'https://hr.kato8studiosapp.xyz';
+// The HR tool owns the shared action list; the URL comes from the suite registry (override with VITE_KATO8_URL_HR).
+const HR_TOOL_URL: string = toolUrl('hr', name => import.meta.env[name]);
+const DEMO = import.meta.env.VITE_KATO8_DEMO === '1';
 
-// Calls the HR Tool API with the Clerk session token (same Clerk instance across tools).
-async function hrFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const clerk = (window as unknown as { Clerk?: { session?: { getToken(): Promise<string | null> } } }).Clerk;
-  const token = await clerk?.session?.getToken();
-  return fetch(`${HR_TOOL_URL}${path}`, {
-    ...init,
-    headers: { ...(init.headers as Record<string, string>), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-  });
+// Calls the HR tool with the caller's Clerk session token (same Clerk instance across tools) or the demo role.
+function hrFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  return apiFetch(`${HR_TOOL_URL}${path}`, init);
+}
+
+// Fictional starting list for the public demo, so the assistant has something to read before any sync.
+function demoActions(): ActionItem[] {
+  const stamp = new Date().toISOString();
+  return ACTIONS_SEED.map(a => ({ ...a, createdAt: stamp, updatedAt: stamp })) as ActionItem[];
 }
 
 function generateId(): string {
@@ -49,9 +54,9 @@ export function useStudioActions() {
   const [actions, setActions] = useState<ActionItem[]>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : [];
+      return stored ? JSON.parse(stored) : DEMO ? demoActions() : [];
     } catch {
-      return [];
+      return DEMO ? demoActions() : [];
     }
   });
 
