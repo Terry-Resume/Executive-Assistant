@@ -1,7 +1,6 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
+import { useCollection } from '../studio/react';
 import type { MeetingNote, MeetingType, TeamKey } from './actionSchema';
-
-const STORAGE_KEY = 'studio_meeting_notes';
 
 function generateId(): string {
   return `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -12,22 +11,7 @@ function now(): string {
 }
 
 export function useMeetingNotes() {
-  const [notes, setNotes] = useState<MeetingNote[]>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    } catch {
-      console.warn('Could not persist meeting notes');
-    }
-  }, [notes]);
+  const [notes, setNotes] = useCollection<MeetingNote[]>('notes');
 
   const addNote = useCallback((type: MeetingType, date: string, team?: TeamKey): MeetingNote => {
     const note: MeetingNote = {

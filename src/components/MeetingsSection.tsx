@@ -1,3 +1,5 @@
+import { useCollection } from '../../studio/react';
+import { toolUrl } from '../../studio/index';
 import { useState } from 'react';
 import type { MeetingNote, MeetingType, TeamKey } from '../actionSchema';
 import { TEAM_META, MEETING_META } from '../actionSchema';
@@ -149,12 +151,32 @@ function MeetingColumn({
 
 // ─── Main meetings section ─────────────────────────────────────────────────────
 
+interface CalendarMeeting { id: string; title: string; date: string | null; start_hour: number | null; start_minute: number; organizer_id: string; meeting_invites: { display_name: string }[] }
+
+/** The next few meetings booked in Calendar. */
+function Upcoming() {
+  const [meetings] = useCollection<CalendarMeeting[]>('meetings');
+  const today = new Date().toLocaleDateString('en-CA');
+  const next = meetings.filter(m => m.date && m.date >= today).sort((a, b) => `${a.date}${String(a.start_hour ?? 0).padStart(2, '0')}`.localeCompare(`${b.date}${String(b.start_hour ?? 0).padStart(2, '0')}`)).slice(0, 4);
+  return (
+    <section className="upcoming">
+      <h2>Coming up</h2>
+      {next.length === 0 && <p>Nothing is booked.</p>}
+      <ul>{next.map(m => (
+        <li key={m.id}><strong>{m.title}</strong><span>{new Date(`${m.date}T${String(m.start_hour ?? 12).padStart(2, '0')}:${String(m.start_minute).padStart(2, '0')}`).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(m.start_hour != null && { hour: 'numeric', minute: '2-digit' }) })}, {m.meeting_invites.length} invited</span></li>
+      ))}</ul>
+      <a href={toolUrl('calendar')}>Open Calendar</a>
+    </section>
+  );
+}
+
 export default function MeetingsSection() {
   const [activeTab, setActiveTab] = useState<MeetingType>('studio-sync');
-  const [activeTeam, setActiveTeam] = useState<TeamKey>('last-light');
+  const [activeTeam, setActiveTeam] = useState<TeamKey>('ember-coast');
 
   return (
     <div className="meetings-section">
+      <Upcoming />
       {/* Meeting type tabs */}
       <div className="meetings-tab-bar">
         {TABS.map(t => (

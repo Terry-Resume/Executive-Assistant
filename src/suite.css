@@ -1,0 +1,28 @@
+/* Suite look: shared palette, type and spacing from the Studio tools design. */
+:root { --font: var(--sr-body); --bg: var(--sr-paper); --surface: #fff; --border: var(--sr-line); --text: var(--sr-ink); --text-muted: var(--sr-muted); --primary: var(--sr-people); --primary-hover: #07545A; --shadow: none; }
+body { min-height: 0; font-size: 15px; }
+.app { min-height: 100%; }
+.app-header { background: var(--bg); border-bottom: 0; min-height: 72px; flex-wrap: wrap; padding: 8px 28px; }
+.header-logo, .agent-panel-logo { display: none; }
+.header-title { font: 700 28px/1.1 var(--sr-display); letter-spacing: -.015em; }
+.nav-tab { font-size: 15px; }
+.nav-tab-active { color: var(--primary); border-bottom-color: var(--primary); }
+.btn { min-height: 40px; font-weight: 600; font-size: 14px; }
+.btn-sm { min-height: 32px; }
+.filter-bar, .action-list { padding-left: 28px; padding-right: 28px; }
+
+.action-list { max-width: none; margin: 0; width: 100%; }
+.filter-bar { background: transparent; border-bottom: 0; }
+.filter-select { min-height: 38px; }
+.agent-panel { top: var(--sr-bar); height: calc(100dvh - var(--sr-bar)); }
+@media (max-width: 720px) { .app-header, .filter-bar, .action-list { padding-left: 16px; padding-right: 16px; } .header-left { flex-wrap: wrap; } .header-right { flex-wrap: wrap; } }
+
+.app-header { padding-top: 22px; }
+.upcoming { padding: 4px 28px 22px; }
+.upcoming h2 { margin: 0; font: 700 20px var(--sr-display); }
+.upcoming ul { list-style: none; margin: 10px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 24px; }
+.upcoming li { border-top: 1px solid var(--sr-line); padding-top: 10px; }
+.upcoming li strong, .upcoming li span { display: block; }
+.upcoming li span { color: var(--sr-muted); font-size: 14px; }
+.upcoming a { color: var(--primary); font-weight: 600; }
+@media (max-width: 720px) { .upcoming { padding: 4px 16px 18px; } }

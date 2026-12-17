@@ -1,11 +1,10 @@
 import { useState, useRef, useCallback } from 'react';
 import type Anthropic from '@anthropic-ai/sdk';
-import { apiFetch } from '@kato8/core/react';
+import { apiFetch } from '../studio/react';
 import type { ActionItem, AreaTag, Priority, Status } from './actionSchema';
 import type { NewAction } from './useStudioActions';
 
-// The system prompt, model, token limit and thinking mode live on the server (api/assistant.js). The browser
-// sends the conversation and the tool schemas; its tools run here, against this tab's copy of the action list.
+// The tools the assistant can ask for. They run here, on the shared action list (see assistant.ts).
 const TOOLS: Anthropic.Messages.Tool[] = [
   {
     name: 'list_actions',
@@ -13,7 +12,7 @@ const TOOLS: Anthropic.Messages.Tool[] = [
     input_schema: {
       type: 'object' as const,
       properties: {
-        areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'last-light', 'corebound', 'big-boss-cleanup'] },
+        areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'ember-coast', 'deepwell', 'closing-shift'] },
         priority: { type: 'string', enum: ['normal', 'urgent', 'decision'] },
         status: { type: 'string', enum: ['open', 'in-progress', 'done'] },
         owner: { type: 'string', description: 'Filter by owner name (case-insensitive)' },
@@ -32,7 +31,7 @@ const TOOLS: Anthropic.Messages.Tool[] = [
         task: { type: 'string', description: 'Description of the action item' },
         owner: { type: 'string' },
         dueDate: { type: 'string', description: 'YYYY-MM-DD format' },
-        areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'last-light', 'corebound', 'big-boss-cleanup'] },
+        areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'ember-coast', 'deepwell', 'closing-shift'] },
         priority: { type: 'string', enum: ['normal', 'urgent', 'decision'] },
         status: { type: 'string', enum: ['open', 'in-progress', 'done'] },
         notes: { type: 'string' },
@@ -54,7 +53,7 @@ const TOOLS: Anthropic.Messages.Tool[] = [
               task: { type: 'string' },
               owner: { type: 'string' },
               dueDate: { type: 'string' },
-              areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'last-light', 'corebound', 'big-boss-cleanup'] },
+              areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'ember-coast', 'deepwell', 'closing-shift'] },
               priority: { type: 'string', enum: ['normal', 'urgent', 'decision'] },
               status: { type: 'string', enum: ['open', 'in-progress', 'done'] },
               notes: { type: 'string' },
@@ -76,7 +75,7 @@ const TOOLS: Anthropic.Messages.Tool[] = [
         task: { type: 'string' },
         owner: { type: 'string' },
         dueDate: { type: 'string' },
-        areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'last-light', 'corebound', 'big-boss-cleanup'] },
+        areaTag: { type: 'string', enum: ['overall', 'web', 'social', 'ember-coast', 'deepwell', 'closing-shift'] },
         priority: { type: 'string', enum: ['normal', 'urgent', 'decision'] },
         status: { type: 'string', enum: ['open', 'in-progress', 'done'] },
         notes: { type: 'string' },
@@ -123,8 +122,6 @@ type StudioActions = {
   filterBy: (opts: FilterOpts) => ActionItem[];
 };
 
-// Requests go to this app's own /api/assistant route, which checks the Clerk session and role and adds the API key.
-// apiFetch attaches the caller's session token (or the demo role).
 type AssistantReply = { content: Anthropic.Messages.ContentBlock[]; stop_reason: string | null };
 
 async function askAssistant(messages: Anthropic.Messages.MessageParam[]): Promise<AssistantReply> {
