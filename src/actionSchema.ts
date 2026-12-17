@@ -6,9 +6,9 @@ export type AreaTag =
   | 'overall'
   | 'web'
   | 'social'
-  | 'last-light'
-  | 'corebound'
-  | 'big-boss-cleanup';
+  | 'ember-coast'
+  | 'deepwell'
+  | 'closing-shift';
 
 export type Priority = 'normal' | 'urgent' | 'decision';
 
@@ -34,9 +34,9 @@ export interface ActionItem {
 export type MeetingType = 'studio-sync' | 'lead-sync' | 'team-sync';
 
 export const TEAM_META = {
-  'last-light':       { label: 'Last Light',       color: '#A32D2D', bg: '#FCEBEB' },
-  'corebound':        { label: 'Corebound',         color: '#854F0B', bg: '#FAEEDA' },
-  'big-boss-cleanup': { label: 'Big Boss Cleanup',  color: '#3B6D11', bg: '#EAF3DE' },
+  'ember-coast':       { label: 'Ember Coast',       color: '#A32D2D', bg: '#FCEBEB' },
+  'deepwell':        { label: 'Deepwell',         color: '#854F0B', bg: '#FAEEDA' },
+  'closing-shift': { label: 'Closing Shift',  color: '#3B6D11', bg: '#EAF3DE' },
 } as const;
 
 export type TeamKey = keyof typeof TEAM_META;
@@ -65,7 +65,7 @@ export const AREA_META: Record<AreaTag, { label: string; color: string; bg: stri
   'overall':           { label: 'Overall Studio',    color: '#5F5E5A', bg: '#F1EFE8' },
   'web':               { label: 'Website / UI·UX',   color: '#534AB7', bg: '#EEEDFE' },
   'social':            { label: 'Social & Marketing', color: '#993C1D', bg: '#FAECE7' },
-  'last-light':        { label: 'Last Light',         color: '#A32D2D', bg: '#FCEBEB' },
-  'corebound':         { label: 'Corebound',          color: '#854F0B', bg: '#FAEEDA' },
-  'big-boss-cleanup':  { label: 'Big Boss Cleanup',   color: '#3B6D11', bg: '#EAF3DE' },
+  'ember-coast':        { label: 'Ember Coast',         color: '#A32D2D', bg: '#FCEBEB' },
+  'deepwell':         { label: 'Deepwell',          color: '#854F0B', bg: '#FAEEDA' },
+  'closing-shift':  { label: 'Closing Shift',   color: '#3B6D11', bg: '#EAF3DE' },
 };

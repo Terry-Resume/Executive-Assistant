@@ -78,7 +78,7 @@ body {
   font-size: 12px;
   padding: 4px 8px;
   border-radius: 6px;
-  letter-spacing: 0.08em;
+
 }
 
 .header-title {
@@ -291,8 +291,8 @@ body {
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+
+
 }
 
 .priority-urgent   { background: #FEE2E2; color: #DC2626; }
@@ -461,8 +461,8 @@ body {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+
+
 }
 
 .form-label-row {
@@ -801,7 +801,7 @@ body {
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
-  letter-spacing: 0.08em;
+
 }
 
 .agent-header-btns {
@@ -826,8 +826,8 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: var(--text);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+
+
 }
 
 .agent-key-hint {
@@ -893,7 +893,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  letter-spacing: 0.08em;
+
 }
 
 .agent-welcome-title {

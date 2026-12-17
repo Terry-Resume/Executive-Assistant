@@ -21,7 +21,7 @@ const EMPTY_FILTERS: Filters = { areaTag: '', priority: '', status: '' };
 
 export default function App() {
   const studio = useStudioActions();
-  const { actions, summary, addAction, updateAction, cycleStatus, removeAction, downloadJSON, importJSON, serverConnected } = studio;
+  const { actions, summary, addAction, updateAction, cycleStatus, removeAction, downloadJSON, importJSON } = studio;
 
   const agent = useAgent({
     actions: studio.actions,
@@ -89,7 +89,7 @@ export default function App() {
         <div className="header-left">
           <div className="header-brand">
             <span className="header-logo">EA</span>
-            <span className="header-title">Studio Tracker</span>
+            <span className="header-title">Action items</span>
           </div>
           <nav className="header-nav">
             <button
@@ -115,7 +115,7 @@ export default function App() {
                 <span className="pill pill-urgent">{summary.urgent} urgent</span>
               )}
               {summary.inProgress > 0 && (
-                <span className="pill pill-progress">{summary.inProgress} in·progress</span>
+                <span className="pill pill-progress">{summary.inProgress} in progress</span>
               )}
               <span className="pill pill-done">{summary.done} done</span>
             </div>
@@ -127,13 +127,6 @@ export default function App() {
               <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ Add Action</button>
             </div>
           )}
-          <span
-            className={`hr-sync-badge${serverConnected ? ' hr-sync-badge-on' : ''}`}
-            title={serverConnected ? 'Synced with the HR Tool' : 'HR Tool server offline — using local storage'}
-          >
-            {serverConnected ? '● HR Tool' : '○ Local'}
-          </span>
-
           <button
             className={`agent-toggle-btn${agentOpen ? ' agent-toggle-btn-active' : ''}`}
             onClick={() => setAgentOpen(o => !o)}

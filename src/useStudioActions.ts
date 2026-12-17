@@ -1,5 +1,7 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import type { ActionItem, AreaTag, Priority, Status } from './actionSchema';
+import { useCollection } from '../studio/react';
+import { uid } from '../studio/index';
 
 export type NewAction = Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
   status?: Status;
@@ -14,204 +16,37 @@ type FilterOptions = {
   dueAfter?: string;
 };
 
-const STORAGE_KEY = 'studio_sync_actions';
-const HR_TOOL_URL: string = import.meta.env.VITE_HR_TOOL_URL ?? 'https://hr.kato8studiosapp.xyz';
+const now = () => new Date().toISOString();
+const build = (item: NewAction): ActionItem => ({ ...item, id: uid('act'), status: item.status ?? 'open', createdAt: now(), updatedAt: now() });
 
-// Calls the HR Tool API with the Clerk session token (same Clerk instance across tools).
-async function hrFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const clerk = (window as unknown as { Clerk?: { session?: { getToken(): Promise<string | null> } } }).Clerk;
-  const token = await clerk?.session?.getToken();
-  return fetch(`${HR_TOOL_URL}${path}`, {
-    ...init,
-    headers: { ...(init.headers as Record<string, string>), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-  });
-}
-
-function generateId(): string {
-  return `action_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function now(): string {
-  return new Date().toISOString();
-}
-
-async function ping(): Promise<boolean> {
-  try {
-    const res = await hrFetch(`/api/ping`, { signal: AbortSignal.timeout(8000) });
-    const data = await res.json();
-    return data.ok === true;
-  } catch {
-    return false;
-  }
-}
-
+/** The studio's action items. Shared: People, Legal and Analytics read the same list. */
 export function useStudioActions() {
-  const [actions, setActions] = useState<ActionItem[]>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [serverConnected, setServerConnected] = useState(false);
-  const connectedRef = useRef(false);
-
-  // Persist to localStorage whenever actions change
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(actions));
-    } catch {
-      console.warn('Could not persist actions to localStorage');
-    }
-  }, [actions]);
-
-  // On mount: check server, hydrate from it, migrate local data if server is empty
-  useEffect(() => {
-    let mounted = true;
-
-    async function init() {
-      const ok = await ping();
-      if (!mounted) return;
-      if (!ok) return;
-
-      setServerConnected(true);
-      connectedRef.current = true;
-
-      try {
-        const res = await hrFetch(`/api/actions`);
-        const serverActions: ActionItem[] = await res.json();
-
-        if (!mounted) return;
-
-        const localActions: ActionItem[] = (() => {
-          try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
-        })();
-
-        if (serverActions.length === 0 && localActions.length > 0) {
-          // First connect — migrate local data to server
-          await hrFetch(`/api/actions/batch`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ actions: localActions }),
-          });
-          if (mounted) setActions(localActions);
-        } else {
-          if (mounted) setActions(serverActions);
-        }
-      } catch {
-        // Server unreachable mid-init, stay on localStorage
-      }
-    }
-
-    init();
-
-    // Sync on window focus
-    function onFocus() {
-      if (!connectedRef.current) return;
-      hrFetch(`/api/actions`)
-        .then(r => r.json())
-        .then((serverActions: ActionItem[]) => { if (mounted) setActions(serverActions); })
-        .catch(() => {});
-    }
-    window.addEventListener('focus', onFocus);
-
-    // Periodic sync every 15s
-    const interval = setInterval(() => {
-      if (!connectedRef.current || !mounted) return;
-      hrFetch(`/api/actions`)
-        .then(r => r.json())
-        .then((serverActions: ActionItem[]) => { if (mounted) setActions(serverActions); })
-        .catch(() => {});
-    }, 15000);
-
-    return () => {
-      mounted = false;
-      window.removeEventListener('focus', onFocus);
-      clearInterval(interval);
-    };
-  }, []);
-
-  // ─── Mutations ─────────────────────────────────────────────────────────────
+  const [actions, save] = useCollection<ActionItem[]>('actions');
 
   const addAction = useCallback((item: NewAction): ActionItem => {
-    const newItem: ActionItem = {
-      ...item,
-      id: generateId(),
-      status: item.status ?? 'open',
-      createdAt: now(),
-      updatedAt: now(),
-    };
-    setActions(prev => [newItem, ...prev]);
-    if (connectedRef.current) {
-      hrFetch(`/api/actions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newItem),
-      }).catch(console.warn);
-    }
-    return newItem;
-  }, []);
+    const next = build(item);
+    save(prev => [next, ...prev], `Added “${next.task}”`);
+    return next;
+  }, [save]);
 
   const addActions = useCallback((items: NewAction[]): ActionItem[] => {
-    const newItems: ActionItem[] = items.map(item => ({
-      ...item,
-      id: generateId(),
-      status: item.status ?? 'open',
-      createdAt: now(),
-      updatedAt: now(),
-    }));
-    setActions(prev => [...newItems, ...prev]);
-    if (connectedRef.current) {
-      hrFetch(`/api/actions/batch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ actions: newItems }),
-      }).catch(console.warn);
-    }
-    return newItems;
-  }, []);
+    const next = items.map(build);
+    save(prev => [...next, ...prev], `Added ${next.length} action items`);
+    return next;
+  }, [save]);
 
   const updateAction = useCallback((id: string, patch: Partial<ActionItem>) => {
-    setActions(prev =>
-      prev.map(a => a.id === id ? { ...a, ...patch, updatedAt: now() } : a)
-    );
-    if (connectedRef.current) {
-      hrFetch(`/api/actions/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      }).catch(console.warn);
-    }
-  }, []);
+    save(prev => prev.map(a => (a.id === id ? { ...a, ...patch, updatedAt: now() } : a)), patch.status === 'done' ? 'Finished an action item' : 'Updated an action item');
+  }, [save]);
 
   const cycleStatus = useCallback((id: string) => {
-    let nextStatus: Status = 'open';
-    setActions(prev =>
-      prev.map(a => {
-        if (a.id !== id) return a;
-        const next: Status = a.status === 'open' ? 'in-progress'
-          : a.status === 'in-progress' ? 'done' : 'open';
-        nextStatus = next;
-        return { ...a, status: next, updatedAt: now() };
-      })
-    );
-    if (connectedRef.current) {
-      hrFetch(`/api/actions/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      }).catch(console.warn);
-    }
-  }, []);
+    const after: Record<Status, Status> = { open: 'in-progress', 'in-progress': 'done', done: 'open' };
+    save(prev => prev.map(a => (a.id === id ? { ...a, status: after[a.status], updatedAt: now() } : a)), 'Updated an action item');
+  }, [save]);
 
   const removeAction = useCallback((id: string) => {
-    setActions(prev => prev.filter(a => a.id !== id));
-    if (connectedRef.current) {
-      hrFetch(`/api/actions/${id}`, { method: 'DELETE' }).catch(console.warn);
-    }
-  }, []);
+    save(prev => prev.filter(a => a.id !== id), 'Removed an action item');
+  }, [save]);
 
   const filterBy = useCallback((opts: FilterOptions): ActionItem[] => {
     return actions.filter(a => {
@@ -242,22 +77,12 @@ export function useStudioActions() {
   const importJSON = useCallback((json: string) => {
     try {
       const imported: ActionItem[] = JSON.parse(json);
-      setActions(prev => {
-        const existingIds = new Set(prev.map(a => a.id));
-        const newOnes = imported.filter(a => !existingIds.has(a.id));
-        if (connectedRef.current && newOnes.length > 0) {
-          hrFetch(`/api/actions/batch`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ actions: newOnes }),
-          }).catch(console.warn);
-        }
-        return [...newOnes, ...prev];
-      });
+      const known = new Set(actions.map(a => a.id));
+      save(prev => [...imported.filter(a => !known.has(a.id)), ...prev], 'Imported action items');
     } catch {
-      console.error('Invalid JSON — could not import actions');
+      window.alert('That file is not an action list exported from here.');
     }
-  }, []);
+  }, [actions, save]);
 
   const summary = {
     total: actions.length,
@@ -266,7 +91,7 @@ export function useStudioActions() {
     done: actions.filter(a => a.status === 'done').length,
     urgent: actions.filter(a => a.priority === 'urgent' && a.status !== 'done').length,
     byArea: Object.fromEntries(
-      ['overall','web','social','last-light','corebound','big-boss-cleanup'].map(area => [
+      ['overall','web','social','ember-coast','deepwell','closing-shift'].map(area => [
         area,
         actions.filter(a => a.areaTag === area && a.status !== 'done').length
       ])
@@ -276,7 +101,6 @@ export function useStudioActions() {
   return {
     actions,
     summary,
-    serverConnected,
     addAction,
     addActions,
     updateAction,
