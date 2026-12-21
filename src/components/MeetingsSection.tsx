@@ -5,6 +5,44 @@ import type { MeetingNote, MeetingType, TeamKey } from '../actionSchema';
 import { TEAM_META, MEETING_META } from '../actionSchema';
 import { useMeetingNotes } from '../useMeetingNotes';
 import MicButton from './MicButton';
+import { findFollowUps, type FollowUp } from '../followups';
+import { useStudioActions } from '../useStudioActions';
+
+const nice = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+// Suggestions from one note. Nothing is added until the person chooses Add.
+function FollowUps({ note, area }: { note: string; area: string }) {
+  const [people] = useCollection<{ name: string; status: string }[]>('people');
+  const { addAction } = useStudioActions();
+  const [handled, setHandled] = useState<Record<number, 'added' | 'skipped'>>({});
+  const found = findFollowUps(note, people.filter(p => p.status !== 'former').map(p => p.name));
+  if (!found.length) return <p className="followups-none">No follow-ups found. Lines with words like “will”, “to send” or “TODO” are picked up.</p>;
+  const add = (f: FollowUp, i: number) => {
+    addAction({ task: f.task, owner: f.owner, dueDate: f.dueDate, areaTag: area as never, priority: 'normal', notes: `From meeting notes: “${f.source}”` });
+    setHandled(h => ({ ...h, [i]: 'added' }));
+  };
+  return (
+    <ol className="followups">
+      {found.map((f, i) => (
+        <li key={i} className={handled[i] ? 'is-handled' : ''}>
+          <div className="followup-main">
+            <span className={`followup-conf ${f.confidence}`}>{f.confidence[0].toUpperCase() + f.confidence.slice(1)} confidence</span>
+            <b>{f.task}</b>
+            <span className="followup-meta">{f.owner || 'No owner found'} · {f.dueDate ? `due ${nice(f.dueDate)}` : 'no date found'}</span>
+            <q className="followup-source">{f.source}</q>
+            <span className="followup-why">Picked because it {f.reasons.join(', ')}.</span>
+          </div>
+          {handled[i] ? <span className="followup-done">{handled[i] === 'added' ? 'Added' : 'Skipped'}</span> : (
+            <div className="followup-actions">
+              <button className="btn btn-primary btn-sm" onClick={() => add(f, i)}>Add</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setHandled(h => ({ ...h, [i]: 'skipped' }))}>Skip</button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 const TABS: { key: MeetingType; label: string }[] = [
   { key: 'studio-sync', label: 'Studio Sync' },
@@ -30,15 +68,18 @@ function today(): string {
 
 function SessionCard({
   note,
+  area,
   onUpdate,
   onRemove,
 }: {
   note: MeetingNote;
+  area: string;
   onUpdate: (content: string) => void;
   onRemove: () => void;
 }) {
   const [draft, setDraft] = useState(note.content);
   const [expanded, setExpanded] = useState(note.content === '');
+  const [pulling, setPulling] = useState(false);
 
   const dirty = draft !== note.content;
 
@@ -92,11 +133,11 @@ function SessionCard({
             placeholder="Add meeting notes here… or use the mic button to dictate."
             rows={7}
           />
-          {dirty && (
-            <div className="session-save-row">
-              <button className="btn btn-primary btn-sm" onClick={save}>Save notes</button>
-            </div>
-          )}
+          <div className="session-save-row">
+            {dirty && <button className="btn btn-primary btn-sm" onClick={save}>Save notes</button>}
+            {draft.trim() && <button className="btn btn-ghost btn-sm" onClick={() => { save(); setPulling(p => !p); }} aria-expanded={pulling}>{pulling ? 'Hide follow-ups' : 'Pull out follow-ups'}</button>}
+          </div>
+          {pulling && <FollowUps note={draft} area={area} />}
         </div>
       )}
     </div>
@@ -139,6 +180,7 @@ function MeetingColumn({
             <SessionCard
               key={note.id}
               note={note}
+              area={team ?? 'overall'}
               onUpdate={content => updateNote(note.id, content)}
               onRemove={() => removeNote(note.id)}
             />

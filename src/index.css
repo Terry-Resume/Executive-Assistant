@@ -1094,3 +1094,22 @@ body {
 /* ─── HR Tool sync badge ──────────────────────────────────── */
 .hr-sync-badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 20px; border: 1px solid var(--border); color: var(--text-muted); background: var(--bg); cursor: default; }
 .hr-sync-badge-on { color: #1D9E75; border-color: #A8E6D0; background: #E1F5EE; }
+
+/* Follow-ups pulled from meeting notes */
+.session-save-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.followups { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.followups li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.followups li.is-handled { opacity: .6; }
+.followup-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.followup-main b { font-size: 14px; }
+.followup-meta, .followup-why { color: var(--text-muted); }
+.followup-why { font-size: 12px; }
+.followup-source { font-style: italic; border-left: 3px solid var(--border); padding-left: 8px; }
+.followup-conf { align-self: flex-start; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.followup-conf.high { background: #DDF1E3; color: #1C6B3A; }
+.followup-conf.medium { background: #FBEBC8; color: #7A4B00; }
+.followup-conf.low { background: #ECEAE4; color: #56544A; }
+.followup-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.followup-done { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.followups-none { font-size: 13px; color: var(--text-muted); margin: 10px 0 0; }
+.agent-welcome-note { font-size: 13px; color: var(--text-muted); margin: 0 0 12px; text-align: center; }

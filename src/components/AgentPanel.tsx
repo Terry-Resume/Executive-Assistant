@@ -81,6 +81,7 @@ export default function AgentPanel({ open, onClose, messages, isLoading, onSend,
             <div className="agent-welcome">
               <div className="agent-welcome-icon">EA</div>
               <p className="agent-welcome-title">How can I help?</p>
+              <p className="agent-welcome-note">I follow a short set of written rules, not a language model, so I understand the kinds of request below.</p>
               <div className="agent-suggestions">
                 {[
                   'Show me all open urgent items',

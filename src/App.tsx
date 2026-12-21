@@ -130,13 +130,13 @@ export default function App() {
           <button
             className={`agent-toggle-btn${agentOpen ? ' agent-toggle-btn-active' : ''}`}
             onClick={() => setAgentOpen(o => !o)}
-            title="Open AI assistant"
+            title="Ask about action items. It follows written rules, not a language model."
           >
             <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
               <rect x="1" y="3" width="13" height="9" rx="2" stroke="currentColor" strokeWidth="1.4"/>
               <path d="M4 7h7M4 9.5h4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
             </svg>
-            <span>Agent</span>
+            <span>Ask</span>
             {agent.messages.length > 0 && (
               <span className="agent-badge">{agent.messages.filter(m => m.role === 'assistant').length}</span>
             )}
